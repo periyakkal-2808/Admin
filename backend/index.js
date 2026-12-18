@@ -144,45 +144,93 @@
 //   //)
 //   //res.json(prod)
 // //})
-const express = require("express");
-const cors = require("cors");
+// 
+// 
+const express = require('express');
+const mongoose = require('mongoose');
+const cors = require('cors');
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
-let products = [];
-let orders = [];
+const mongoURI = 'mongodb://speriyakkal5:speriyakkal2808@ac-qm4brpb-shard-00-00.p8fo4fd.mongodb.net:27017,ac-qm4brpb-shard-00-01.p8fo4fd.mongodb.net:27017,ac-qm4brpb-shard-00-02.p8fo4fd.mongodb.net:27017/expenseDB?ssl=true&replicaSet=atlas-egph71-shard-0&authSource=admin';
 
-app.post("/addProduct", (req, res) => {
-  products.push(req.body);
-  res.json(req.body);
+mongoose.connect(mongoURI)
+  .then(() => console.log('MongoDB Connected Successfully!'))
+  .catch((err) => console.error('DB Connection Error:', err));
+
+const expenseSchema = new mongoose.Schema({
+  id: {
+    type: String, 
+    required: true, 
+    unique: true 
+  },
+  category: { 
+    type: String, 
+    required: true
+  },
+  price: { 
+    type: Number, 
+    required: true 
+  },
+  expenseName: { 
+    type: String, 
+    required: true 
+  }
 });
 
-app.get("/addProduct", (req, res) => {
-  res.json(products);
+const Expense = mongoose.model('Expense', expenseSchema);
+
+
+app.post('/expenses', async (req, res) => {
+  try {
+    const newExpense = new Expense(req.body);
+    await newExpense.save();
+    res.status(201).json({ message: 'Expense Added!', data: newExpense });
+  } catch (err) {
+    console.error('POST Error:', err.message);
+    res.status(400).json({ error: err.message });
+  }
 });
 
-app.put("/addProduct/:id", (req, res) => {
-  products = products.map((item) => (item.id == req.params.id ? req.body : item));
-  res.json(req.body);
+
+app.get('/expenses', async (req, res) => {
+  try {
+    const expenses = await Expense.find();
+    res.json(expenses);
+  } catch (err) {
+    console.error('GET Error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
 });
 
-app.delete("/addProduct/:id", (req, res) => {
-  products = products.filter((item) => item.id != req.params.id);
-  res.json("deleted");
+
+app.put('/expenses/:id', async (req, res) => {
+  try {
+    const updated = await Expense.findOneAndUpdate(
+      { id: req.params.id },
+      req.body,
+      { new: true }
+    );
+    if (!updated) return res.status(404).json({ message: 'ID not found' });
+    res.json({ message: 'Expense Updated!', data: updated });
+  } catch (err) {
+    console.error('PUT Error:', err.message);
+    res.status(400).json({ error: err.message });
+  }
 });
 
-app.post("/order", (req, res) => {
-  orders.push(req.body);
-  res.json(req.body);
+
+app.delete('/expenses/:id', async (req, res) => {
+  try {
+    const deleted = await Expense.findOneAndDelete({ id: req.params.id });
+    if (!deleted) return res.status(404).json({ message: 'ID not found' });
+    res.json({ message: 'Expense Deleted!' });
+  } catch (err) {
+    console.error('DELETE Error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
 });
 
-app.get("/order/:id", (req, res) => {
-  const data = orders.find((item) => item.orderId == req.params.id);
-  res.json(data);
-});
-
-app.listen(5000, () => {
-  console.log("APP is Working On http://localhost:5000");
-});
+app.listen(5000, () => console.log('Server running on port 5000'));
